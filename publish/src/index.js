@@ -15,13 +15,11 @@
 /* eslint-disable comma-dangle */
 
 import {
-  ADMIN_API_BASE, getApiKey, readApiKey, logScheduledPublish,
+  adminUrl, getApiKey, readApiKey, logScheduledPublish,
 } from '../../shared/admin.js';
 import { appendToDailyFile, removeFromSchedule } from '../../shared/schedule-store.js';
 
 export { getApiKey };
-
-const MAIN_BRANCH = 'main';
 
 // Admin responses that will not succeed on retry (bad request, auth, missing snapshot/page).
 const PERMANENT_STATUSES = new Set([400, 401, 403, 404]);
@@ -54,9 +52,10 @@ async function publishSnapshot(env, org, site, snapshotId, approved) {
       return { ok: false, status: null, notRegistered: true };
     }
     // forceUpdate: publish even when the live copy is newer than the snapshot copy
-    const url = approved
-      ? `${ADMIN_API_BASE}/snapshot/${org}/${site}/${MAIN_BRANCH}/${snapshotId}?review=approve&keepResources=true&forceUpdate=true`
-      : `${ADMIN_API_BASE}/snapshot/${org}/${site}/${MAIN_BRANCH}/${snapshotId}?publish=true&forceUpdate=true`;
+    const query = approved
+      ? 'review=approve&keepResources=true&forceUpdate=true'
+      : 'publish=true&forceUpdate=true';
+    const url = await adminUrl(org, site, 'snapshot', `/${snapshotId}?${query}`);
     const body = approved
       ? { 'review': 'approve', 'keepResources': 'true', 'forceUpdate': 'true' }
       : { 'publish': 'true', 'forceUpdate': 'true' };
@@ -98,7 +97,7 @@ async function publishPage(env, org, site, path) {
       return { ok: false, status: null, notRegistered: true };
     }
     console.log('Publish Page Worker: publishing page', org, site, path);
-    const res = await fetch(`${ADMIN_API_BASE}/live/${org}/${site}/${MAIN_BRANCH}${path}`, {
+    const res = await fetch(await adminUrl(org, site, 'live', path), {
       method: 'POST',
       headers: { Authorization: `token ${apiKey}` },
     });
