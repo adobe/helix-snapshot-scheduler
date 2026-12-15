@@ -11,9 +11,9 @@
  */
 /* eslint-disable no-console */
 
-export { postActionAuditLog } from '../../shared/admin.js';
+import { adminUrl } from '../../shared/admin.js';
 
-const ADMIN = 'https://admin.hlx.page';
+export { postActionAuditLog } from '../../shared/admin.js';
 
 // Readback tuning. Admin's audit log is written asynchronously (helix-admin
 // enqueues to SQS; helix-audit-logger appends to S3), so a just-written intent
@@ -64,7 +64,7 @@ function parseRetryAfterMs(resp) {
 async function fetchLogEntries({
   org, site, apiKey, sinceMs,
 }) {
-  const url = `${ADMIN}/log/${org}/${site}/main?since=${msToTimespan(sinceMs)}`;
+  const url = await adminUrl(org, site, 'log', `?since=${msToTimespan(sinceMs)}`);
   const resp = await fetch(url, {
     method: 'GET',
     headers: { 'x-auth-token': apiKey, Accept: 'application/json' },
@@ -167,7 +167,7 @@ export async function verifyScheduleIntent({
 export async function resolveDaUserId({ authToken, org, site }) {
   if (!authToken) return null;
   try {
-    const resp = await fetch(`${ADMIN}/profile/${org}/${site}`, {
+    const resp = await fetch(await adminUrl(org, site, 'profile'), {
       method: 'GET',
       headers: { Authorization: authToken, Accept: 'application/json' },
     });

@@ -13,6 +13,7 @@
 
 import { IttyRouter } from 'itty-router';
 import { verifyScheduleIntent, postActionAuditLog, resolveDaUserId } from './intent.js';
+import { adminUrl } from '../../shared/admin.js';
 
 // Global environment variable
 // eslint-disable-next-line no-unused-vars
@@ -142,7 +143,7 @@ export async function getApiKey(env, org, site) {
 }
 
 export async function fetchSnapshotManifest(org, site, snapshot, apiKey) {
-  const adminURL = `https://admin.hlx.page/snapshot/${org}/${site}/main/${snapshot}`;
+  const adminURL = await adminUrl(org, site, 'snapshot', `/${snapshot}`);
   const resp = await fetch(adminURL, {
     method: 'GET',
     headers: {
@@ -162,7 +163,7 @@ export async function fetchSnapshotManifest(org, site, snapshot, apiKey) {
 export async function isAuthorized(authToken, org, site, admin = true) {
   // check if the user has access to the AEM Admin API site config for admin access
   if (admin) {
-    const aemAdminApiUrl = `https://admin.hlx.page/config/${org}/sites/${site}.json`;
+    const aemAdminApiUrl = await adminUrl(org, site, 'config');
     console.log('AEM Admin API URL:', aemAdminApiUrl);
     const aemAdminApiResponse = await fetch(aemAdminApiUrl, {
       method: 'GET',
@@ -178,7 +179,7 @@ export async function isAuthorized(authToken, org, site, admin = true) {
     return true;
   }
   // check if user has access to read the snapshot list for snapshot list access
-  const snapshotListUrl = `https://admin.hlx.page/snapshot/${org}/${site}/main`;
+  const snapshotListUrl = await adminUrl(org, site, 'snapshot');
   const snapshotListResponse = await fetch(snapshotListUrl, {
     method: 'GET',
     headers: {
@@ -453,7 +454,7 @@ export async function getSchedule(request, env) {
 }
 
 export async function hasPublishPermission(authToken, org, site, path) {
-  const statusUrl = `https://admin.hlx.page/status/${org}/${site}/main${path}`;
+  const statusUrl = await adminUrl(org, site, 'status', path);
   try {
     const resp = await fetch(statusUrl, {
       method: 'GET',

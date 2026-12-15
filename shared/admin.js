@@ -11,7 +11,58 @@
  */
 /* eslint-disable no-console */
 
-export const ADMIN_API_BASE = 'https://admin.hlx.page';
+const ADMIN_API_BASE = 'https://admin.hlx.page';
+const AEM_API_BASE = 'https://api.aem.live';
+
+const SOURCE_BUS_TTL_MS = 5 * 60 * 1000;
+const sourceBusSites = new Map();
+
+/**
+ * Whether the site is on the source bus and so served by the Helix 6 API. admin.hlx.page
+ * advertises this on its responses for the site; the ping route is the cheapest to ask.
+ * A failed ping counts as "no" and is not remembered.
+ */
+export async function isSourceBus(org, site) {
+  const key = `${org}/${site}`;
+  const known = sourceBusSites.get(key);
+  if (known && known.until > Date.now()) {
+    return known.sourceBus;
+  }
+  try {
+    const resp = await fetch(`${ADMIN_API_BASE}/ping/${org}/${site}`);
+    if (resp.ok) {
+      const sourceBus = resp.headers.get('x-api-upgrade-available') === 'true';
+      sourceBusSites.set(key, { sourceBus, until: Date.now() + SOURCE_BUS_TTL_MS });
+      return sourceBus;
+    }
+  } catch (err) {
+    console.warn('isSourceBus failed:', org, site, err);
+  }
+  return false;
+}
+
+// route -> [path on admin.hlx.page, path on the Helix 6 API]
+const ROUTES = {
+  config: (org, site) => [`/config/${org}/sites/${site}.json`, `/${org}/sites/${site}/config.json`],
+  snapshot: (org, site, rest) => [`/snapshot/${org}/${site}/main${rest}`, `/${org}/sites/${site}/snapshots${rest}`],
+  status: (org, site, rest) => [`/status/${org}/${site}/main${rest}`, `/${org}/sites/${site}/status${rest}`],
+  live: (org, site, rest) => [`/live/${org}/${site}/main${rest}`, `/${org}/sites/${site}/live${rest}`],
+  log: (org, site, rest) => [`/log/${org}/${site}/main${rest}`, `/${org}/sites/${site}/log${rest}`],
+  profile: (org, site) => [`/profile/${org}/${site}`, `/profile?org=${org}&site=${site}`],
+};
+
+/**
+ * URL of an admin route on the host that serves the site: the Helix 6 API for a source bus
+ * site, admin.hlx.page otherwise.
+ * @param {string} org
+ * @param {string} site
+ * @param {string} route one of config, snapshot, status, live, log, profile
+ * @param {string} [rest] what follows the route: a path, `/{snapshotId}` or `?query`
+ */
+export async function adminUrl(org, site, route, rest = '') {
+  const [legacy, sourceBus] = ROUTES[route](org, site, rest);
+  return await isSourceBus(org, site) ? `${AEM_API_BASE}${sourceBus}` : `${ADMIN_API_BASE}${legacy}`;
+}
 
 /**
  * Read the site's API key. Throws on KV errors so callers can tell an outage
@@ -47,7 +98,7 @@ export async function postActionAuditLog({
     return;
   }
   try {
-    const resp = await fetch(`${ADMIN_API_BASE}/log/${org}/${site}/main`, {
+    const resp = await fetch(await adminUrl(org, site, 'log'), {
       method: 'POST',
       headers,
       body: JSON.stringify({ entries: [entry] }),

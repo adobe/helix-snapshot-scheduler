@@ -444,10 +444,8 @@ describe('Publish Snapshot Service Tests', () => {
 
     it('should retry only the failed message and still record the others', async () => {
       // Mock fetch to fail for first message only
-      let callCount = 0;
-      global.fetch = async () => {
-        callCount += 1;
-        if (callCount === 1) {
+      global.fetch = async (url) => {
+        if (url.includes('/snapshot/org1/')) {
           throw new Error('First publish failed');
         }
         return {
