@@ -1,3 +1,11 @@
+## [1.6.4](https://github.com/adobe/helix-snapshot-scheduler/compare/v1.6.3...v1.6.4) (2026-12-15)
+
+
+### Bug Fixes
+
+* use api.aem.live for scheduled publishing on source bus sites ([7324de9](https://github.com/adobe/helix-snapshot-scheduler/commit/7324de9b740d33934b68b55ce4350202b0a37093))
+* use the Helix 6 API host for source bus sites ([a566684](https://github.com/adobe/helix-snapshot-scheduler/commit/a566684e233f9b5d53035254e881fdeab8bebd6c))
+
 ## [1.6.3](https://github.com/adobe/helix-snapshot-scheduler/compare/v1.6.2...v1.6.3) (2026-11-12)
 
 
