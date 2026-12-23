@@ -916,8 +916,8 @@ describe('GetSchedule API Tests', () => {
 
     const originalFetch = global.fetch;
     global.fetch = async (url) => {
-      if (url.includes('admin.hlx.page/snapshot') && url.endsWith('/main')) {
-        return { ok: true };
+      if (url.endsWith('/status/org1/site1/main/blog/my-article')) {
+        return { ok: true, json: async () => ({ live: { status: 200, permissions: ['read'] } }) };
       }
       return { ok: false };
     };
@@ -947,8 +947,8 @@ describe('GetSchedule API Tests', () => {
 
     const originalFetch = global.fetch;
     global.fetch = async (url) => {
-      if (url.includes('admin.hlx.page/snapshot') && url.endsWith('/main')) {
-        return { ok: true };
+      if (url.endsWith('/status/org1/site1/main/nonexistent-page')) {
+        return { ok: true, json: async () => ({ live: { status: 200, permissions: ['read'] } }) };
       }
       return { ok: false };
     };
@@ -999,8 +999,8 @@ describe('GetSchedule API Tests', () => {
 
     const originalFetch = global.fetch;
     global.fetch = async (url) => {
-      if (url.includes('admin.hlx.page/snapshot') && url.endsWith('/main')) {
-        return { ok: true };
+      if (url.endsWith('/status/org1/site1/main/my-page')) {
+        return { ok: true, json: async () => ({ live: { status: 200, permissions: ['read'] } }) };
       }
       return { ok: false };
     };
