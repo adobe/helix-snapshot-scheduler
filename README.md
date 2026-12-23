@@ -212,12 +212,13 @@ All register service endpoints require proper authorization:
 
 - **Admin access** (for registration): Requires access to AEM Admin API site configuration
 - **Basic author access** (for scheduling): Requires access to AEM Snapshot List API
+- **Page read access** (for the schedule of one page, `GET /schedule/{org}/{site}?path=/page`): Requires `read` permission on the live page
 
 The service validates authorization by making test calls to:
 - `https://admin.hlx.page/config/{org}/sites/{site}.json` (for admin access)
 - `https://admin.hlx.page/snapshot/{org}/{site}/main` (for snapshot access)
 
-Sites on the source bus (the ping `https://admin.hlx.page/ping/{org}/{site}` answers with `x-api-upgrade-available: true`) are served by the Helix 6 API. For those, every call to the admin API goes to `https://api.aem.live` instead: the two checks above, the publish permission check on status, the snapshot manifest, the audit log, the profile and the publish itself:
+Sites on the source bus (the ping `https://admin.hlx.page/ping/{org}/{site}` answers with `x-api-upgrade-available: true`) are served by the Helix 6 API. For those, every call to the admin API goes to `https://api.aem.live` instead: the two checks above, the page permission checks on status, the snapshot manifest, the audit log, the profile and the publish itself:
 - `https://api.aem.live/{org}/sites/{site}/config.json` (for admin access)
 - `https://api.aem.live/{org}/sites/{site}/snapshots` (for snapshot access)
 

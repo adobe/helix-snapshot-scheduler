@@ -197,6 +197,51 @@ describe('register on a source bus site', () => {
     });
   });
 
+  describe('getSchedule', () => {
+    const getRequest = (query) => ({
+      ...imsRequest(), params: { org: 'bus-org', site: 'bus-site' }, query,
+    });
+
+    it('answers for a page the api host lets the user read', async () => {
+      const { getSchedule } = await import('../src/index.js');
+      const env = makeEnv();
+      const entry = { type: 'page', scheduledPublish: '2026-01-02T10:00:00Z', userId: 'author@example.com' };
+      env.store['schedule.json'] = JSON.stringify({ 'bus-org--bus-site': { '/docs/page': entry } });
+      mockHosts((url) => (url === `${SITE}/status/docs/page`
+        ? reply({ live: { permissions: ['read'] } })
+        : null));
+
+      const response = await getSchedule(getRequest({ path: '/docs/page' }), env);
+
+      assert.strictEqual(response.status, 200);
+      assert.deepStrictEqual(await response.json(), { scheduled: true, path: '/docs/page', ...entry });
+    });
+
+    it('answers 401 when the api host does not grant read on live', async () => {
+      const { getSchedule } = await import('../src/index.js');
+      mockHosts((url) => (url === `${SITE}/status/docs/page`
+        ? reply({ live: { status: 403, error: 'forbidden' } })
+        : null));
+
+      const response = await getSchedule(getRequest({ path: '/docs/page' }), makeEnv());
+
+      assert.strictEqual(response.status, 401);
+    });
+
+    // Read on every page is not enough for the full schedule.
+    it('answers 401 for the full schedule without access to the snapshot list', async () => {
+      const { getSchedule } = await import('../src/index.js');
+      mockHosts((url) => (url === `${SITE}/snapshots`
+        ? reply({}, 403)
+        : reply({ live: { permissions: ['read'] } })));
+
+      const noPath = await getSchedule(getRequest({}), makeEnv());
+      assert.strictEqual(noPath.status, 401);
+      const emptyPath = await getSchedule(getRequest({ path: '' }), makeEnv());
+      assert.strictEqual(emptyPath.status, 401);
+    });
+  });
+
   describe('updateSchedule', () => {
     it('reads the snapshot manifest from the api host with the site api key', async () => {
       const { updateSchedule } = await import('../src/index.js');
