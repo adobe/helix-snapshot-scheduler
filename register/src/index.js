@@ -378,11 +378,41 @@ export async function updateSchedule(request, env) {
   }
 }
 
+async function hasPagePermission(authToken, org, site, path, permission) {
+  const statusUrl = await adminUrl(org, site, 'status', path);
+  try {
+    const resp = await fetch(statusUrl, {
+      method: 'GET',
+      headers: {
+        Authorization: `${authToken}`,
+        Accept: 'application/json',
+      },
+    });
+    if (!resp.ok) {
+      console.log('Status API returned non-ok for page permission check:', resp.status, resp.statusText);
+      return false;
+    }
+    const data = await resp.json();
+    const permissions = data?.live?.permissions || [];
+    console.log('User permissions for this page:', path, 'Permissions:', permissions);
+    return permissions.includes(permission);
+  } catch (err) {
+    console.error('Error checking page permission:', err);
+    return false;
+  }
+}
+
+export async function hasPublishPermission(authToken, org, site, path) {
+  return hasPagePermission(authToken, org, site, path, 'write');
+}
+
 /**
  * Get the schedule data for a specific org/site.
  * When a `path` query parameter is provided, returns whether that path is
  * scheduled and, if so, its scheduledPublish time and userId.
  * Without the query parameter, returns the full schedule for the org/site.
+ * A user needs read permission on the page for the former, and access to the
+ * snapshot list for the latter.
  * @param {Object} request - The incoming request
  * @param {Object} env - The environment object
  */
@@ -391,9 +421,14 @@ export async function getSchedule(request, env) {
     const { org, site } = request.params;
     if (!org || !site) return createErrorResponse('Invalid org or site', request, 400);
 
+    const queryPath = request.query?.path;
+    const normalizedPath = queryPath && (queryPath.startsWith('/') ? queryPath : `/${queryPath}`);
+
     const authToken = request.headers.get('Authorization');
     if (authToken) {
-      const authorized = await isAuthorized(authToken, org, site, false);
+      const authorized = normalizedPath
+        ? await hasPagePermission(authToken, org, site, normalizedPath, 'read')
+        : await isAuthorized(authToken, org, site, false);
       if (!authorized) return createErrorResponse('Unauthorized', request, 401);
     } else {
       const apiKey = await getApiKey(env, org, site);
@@ -426,9 +461,7 @@ export async function getSchedule(request, env) {
     const orgSiteKey = `${org}--${site}`;
     const orgSiteData = scheduleData[orgSiteKey] || {};
 
-    const queryPath = request.query?.path;
-    if (queryPath) {
-      const normalizedPath = queryPath.startsWith('/') ? queryPath : `/${queryPath}`;
+    if (normalizedPath) {
       const entry = orgSiteData[normalizedPath];
       if (!entry) {
         return createResponse(JSON.stringify({ scheduled: false, path: normalizedPath }), request, {
@@ -450,30 +483,6 @@ export async function getSchedule(request, env) {
   } catch (err) {
     console.error('Get schedule failed: ', err);
     return createErrorResponse('Get schedule failed: Internal server error', request, 500);
-  }
-}
-
-export async function hasPublishPermission(authToken, org, site, path) {
-  const statusUrl = await adminUrl(org, site, 'status', path);
-  try {
-    const resp = await fetch(statusUrl, {
-      method: 'GET',
-      headers: {
-        Authorization: `${authToken}`,
-        Accept: 'application/json',
-      },
-    });
-    if (!resp.ok) {
-      console.log('Status API returned non-ok for publish permission check:', resp.status, resp.statusText);
-      return false;
-    }
-    const data = await resp.json();
-    const permissions = data?.live?.permissions || [];
-    console.log('User permissions for this page:', path, 'Permissions:', permissions);
-    return permissions.includes('write');
-  } catch (err) {
-    console.error('Error checking publish permission:', err);
-    return false;
   }
 }
 
